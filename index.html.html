@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Christmas Tree</title>
+<style>
+  :root { box-sizing: border-box; --bg:#080d1a; --fg:#ff4d5a; --hint:#7d8aa8;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); color-scheme: dark; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#080d1a; --fg:#ff4d5a; --hint:#7d8aa8; } }
+  :root[data-theme="dark"] { --bg:#080d1a; --fg:#ff4d5a; --hint:#7d8aa8; }
+  html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .cap { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    text-align: center; font: 600 16px ui-monospace, Menlo, Consolas, monospace; color: var(--fg); pointer-events: none; }
+  .cap small { display: block; font-weight: 400; font-size: 12px; color: var(--hint); margin-top: 4px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="cap">Merry Christmas! — from Criswin<small>drag to spin · double-click to pause</small></div>
+<script>
+// ───────── customise me ─────────
+const TEXT = "MERRYCHRISTMAS";
+const GREENS = ["#0b3d1a","#14642a","#1f8f3a","#2fbf4f","#4be06a","#7dff94"];
+const ORN = ["#ff3b3b","#3b8cff","#ff4fd8","#ffd23b","#ff9a3b"];
+const TREE_POINTS = 8000, N_ORN = 45, FLAKES = 300, TIERS = 5, TURNS = 4.5;
+const H_TREE = 10, R_TREE = 4.2, Y0 = -H_TREE/2, Y1 = H_TREE/2;
+// ─────────────────────────────────
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const rr = (a, b) => a + (b - a) * rnd();
+const radius = t => (1 - t) * R_TREE * (0.6 + 0.4 * (1 - ((t * TIERS) % 1)));
+const cyl = (rho, a, y) => [rho * Math.cos(a), y, rho * Math.sin(a)];
+
+const P = []; // {x,y,z,ch,col,shade,star}
+const add = (v, ch, col, extra) => P.push(Object.assign({x:v[0], y:v[1], z:v[2], ch, col, shade:-1}, extra));
+
+for (let i = 0; i < TREE_POINTS; i++) {           // foliage made of letters
+  const t = 1 - Math.sqrt(rnd());
+  add(cyl(radius(t) * (0.65 + 0.35 * rnd()), rnd() * 6.2832, Y0 + t * H_TREE),
+      TEXT[Math.floor(rnd() * TEXT.length)], null, {shade: 1 + Math.floor(rnd() * 4)});
+}
+for (let i = 0; i < 700; i++) {                    // garland
+  const t = 0.04 + 0.89 * i / 700;
+  add(cyl(radius(t) * 1.04 + 0.05, t * TURNS * 6.2832, Y0 + t * H_TREE), "~", "#ffd23b");
+}
+for (let i = 0; i < N_ORN; i++) {                  // ornaments
+  const t = rr(0.07, 0.88), c = cyl(radius(t) * 1.05 + 0.1, rnd() * 6.2832, Y0 + t * H_TREE);
+  const col = ORN[Math.floor(rnd() * ORN.length)];
+  for (let k = 0; k < 6; k++) add([c[0] + rr(-.12,.12), c[1] + rr(-.12,.12), c[2] + rr(-.12,.12)], "O", col);
+}
+for (let i = 0; i < 400; i++) add(cyl(0.7, rnd() * 6.2832, rr(Y0 - 1, Y0 + 0.3)), "H", "#8a5a2b"); // trunk
+const starY = Y1 + 0.9;                            // star: two crossed outlines
+for (let i = 0; i < 10; i++) {
+  const a0 = Math.PI/2 + i*Math.PI/5, a1 = a0 + Math.PI/5, r0 = i%2 ? .45 : 1.1, r1 = i%2 ? 1.1 : .45;
+  for (let s = 0; s < 14; s++) {
+    const u = s / 13, x = r0*Math.cos(a0)*(1-u) + r1*Math.cos(a1)*u, y = r0*Math.sin(a0)*(1-u) + r1*Math.sin(a1)*u;
+    add([x, y + starY, 0], "*", "#ffe94d", {star: true});
+    add([0, y + starY, x], "*", "#ffe94d", {star: true});
+  }
+}
+const gifts = [[4.9,.2,1.4,"#ff3b3b","#ffd23b"],[-4.4,2.6,1.1,"#3b8cff","#ffffff"],[1.2,5,1,"#ff4fd8","#ffe94d"],
+               [-1,-5,1.3,"#2fbf4f","#ff3b3b"],[3.6,-3.4,.9,"#ff9a3b","#3b5bff"]];
+for (const [cx, cz, s, box, rib] of gifts) for (let i = 0; i < 320; i++) {
+  const p = [rr(-.5,.5)*s, rr(-.5,.5)*s, rr(-.5,.5)*s]; p[Math.floor(rnd()*3)] = (rnd() < .5 ? -1 : 1) * s / 2;
+  const r = Math.abs(p[0]) < s*.12 || Math.abs(p[2]) < s*.12;
+  add([p[0] + cx, p[1] + Y0 - 1 + s/2, p[2] + cz], r ? "+" : "#", r ? rib : box);
+}
+const snow = Array.from({length: FLAKES}, () => ({x: rr(-9,9), y: rr(Y0-1,Y1+3), z: rr(-9,9),
+  v: rr(.05,.16), ph: rnd()*6.28, ch: ".*+o"[Math.floor(rnd()*4)]}));
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W, H, FS, CW, CH, cols, rows, dpr, zb, chs, cos_;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  FS = Math.max(9, Math.min(14, Math.floor(H / 60))); CW = FS * 0.62; CH = FS;
+  cols = Math.floor(W / CW); rows = Math.floor(H / CH);
+  zb = new Float32Array(cols * rows); chs = new Array(cols * rows); cos_ = new Array(cols * rows);
+}
+addEventListener("resize", resize); resize();
+
+let angle = 0, drag = false, lastX = 0, paused = false, frame = 0;
+cv.addEventListener("pointerdown", e => { drag = true; lastX = e.clientX; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+cv.addEventListener("pointermove", e => { if (drag) { angle += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
+cv.addEventListener("pointerup", () => { drag = false; cv.style.cursor = "grab"; });
+cv.addEventListener("dblclick", () => paused = !paused);
+
+function draw() {
+  frame++; if (!paused && !drag) angle += 0.012;
+  const c = Math.cos(angle), s = Math.sin(angle), S = Math.min(H / 17, W / 12), CAM = 20;
+  zb.fill(-1e9); chs.fill(null);
+  const put = (x, y, z, ch, col) => {
+    const xr = x * c + z * s, zr = -x * s + z * c, k = CAM / (CAM - zr);
+    const ix = Math.floor((W / 2 + xr * k * S) / CW), iy = Math.floor((H * 0.5 - (y - 0.8) * k * S) / CH);
+    if (ix < 0 || ix >= cols || iy < 0 || iy >= rows) return;
+    const i = iy * cols + ix;
+    if (zr > zb[i]) { zb[i] = zr; chs[i] = ch; cos_[i] = typeof col === "function" ? col(zr) : col; }
+  };
+  const twinkle = (frame >> 3) % 2 ? "#ffffff" : "#ffe94d";
+  for (const p of P) {
+    put(p.x, p.y, p.z, p.ch, p.shade >= 0
+      ? zr => GREENS[Math.max(0, Math.min(5, p.shade + Math.round(zr / 2.2)))]
+      : p.star ? twinkle : p.col);
+  }
+  for (const f of snow) {
+    f.y -= f.v; f.x += Math.sin(frame * .05 + f.ph) * .02; if (f.y < Y0 - 1) f.y = Y1 + 3;
+    put(f.x, f.y, f.z, f.ch, "#e8f0ff");
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--bg") || "#080d1a";
+  ctx.fillRect(0, 0, W, H);
+  ctx.font = `${FS}px ui-monospace, Menlo, Consolas, monospace`; ctx.textBaseline = "top";
+  let last = "";
+  for (let i = 0; i < chs.length; i++) {
+    if (!chs[i]) continue;
+    if (cos_[i] !== last) { ctx.fillStyle = cos_[i]; last = cos_[i]; }
+    ctx.fillText(chs[i], (i % cols) * CW, Math.floor(i / cols) * CH);
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
